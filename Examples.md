@@ -190,3 +190,146 @@ public final class ScheduleBot extends TelegramBot<LongPollingPolicy> {
     }
 }
 ```
+
+```
+package io.github.werckut;
+
+import io.github.werckut.bot.LongPollingPolicy;
+import io.github.werckut.bot.TelegramBot;
+import io.github.werckut.bot.method.AnswerCallbackQuery;
+import io.github.werckut.bot.method.EditMessageText;
+import io.github.werckut.bot.method.SendMessage;
+import io.github.werckut.bot.type.*;
+
+import java.util.List;
+
+/**
+ * SimpleEditBot - пример бота, который демонстрирует работу с inline-кнопками и редактированием сообщений.
+ * Бот отправляет сообщение с двумя кнопками "Да" и "Нет", а при нажатии редактирует сообщение и отвечает через callback.
+ */
+public final class SimpleEditBot extends TelegramBot<LongPollingPolicy> {
+
+    public SimpleEditBot(String token) {
+        // Передаём токен и политику long polling в конструктор базового класса
+        super(token, new LongPollingPolicy(token));
+    }
+
+    @Override
+    protected void onUpdateReceived(Update update) {
+        // Проверяем, есть ли в обновлении текстовое сообщение от пользователя
+        if (update.hasMessage() && update.getMessage().hasText()) {
+            Message message = update.getMessage();
+            String chatId = message.getChat().getId().toString(); // Извлекаем ID чата
+            String text = message.getText(); // Получаем текст сообщения
+
+            // Реагируем на команду /start
+            if (text.equals("/start")) {
+                // Создаём inline-клавиатуру с двумя кнопками: "Да" и "Нет"
+                InlineKeyboardMarkup inlineKeyboard = InlineKeyboardMarkup.builder()
+                        .inlineKeyboard(List.of(
+                                List.of(
+                                        // Кнопка "Да" с callbackData "yes"
+                                        InlineKeyboardButton.builder()
+                                                .text("Да")
+                                                .callbackData("yes")
+                                                .build(),
+                                        // Кнопка "Нет" с callbackData "no"
+                                        InlineKeyboardButton.builder()
+                                                .text("Нет")
+                                                .callbackData("no")
+                                                .build()
+                                )
+                        ))
+                        .build();
+
+                // Создаём сообщение с текстом и inline-клавиатурой
+                SendMessage sendMessage = SendMessage.builder()
+                        .chatId(chatId)
+                        .text("Хочешь изменить это сообщение?")
+                        .replyMarkup(inlineKeyboard)
+                        .build();
+
+                try {
+                    // Отправляем сообщение в чат
+                    sendMessage(sendMessage);
+                } catch (Exception e) {
+                    System.err.println("Ошибка отправки сообщения: " + e.getMessage());
+                }
+            }
+        } 
+        // Проверяем, есть ли callback-запрос от inline-кнопки
+        else if (update.hasCallbackQuery()) {
+            CallbackQuery callbackQuery = update.getCallbackQuery();
+            String chatId = callbackQuery.getMessage().getChat().getId().toString(); // ID чата
+            int messageId = callbackQuery.getMessage().getMessageId(); // ID сообщения для редактирования
+            String data = callbackQuery.getData(); // Данные с кнопки ("yes" или "no")
+
+            // Обрабатываем нажатие кнопки "Да"
+            if (data.equals("yes")) {
+                // Создаём запрос для редактирования текста сообщения
+                EditMessageText editMessage = EditMessageText.builder()
+                        .chatId(chatId)
+                        .messageId(messageId)
+                        .text("Ты выбрал 'Да'! Сообщение изменено.")
+                        .build();
+
+                try {
+                    // Редактируем исходное сообщение
+                    editMessageText(editMessage);
+                } catch (Exception e) {
+                    System.err.println("Ошибка редактирования сообщения: " + e.getMessage());
+                }
+
+                // Отправляем подтверждение через callback (всплывающее уведомление)
+                AnswerCallbackQuery answer = AnswerCallbackQuery.builder()
+                        .callbackQueryId(callbackQuery.getId())
+                        .text("Выбор 'Да' принят!")
+                        .showAlert(true) // Показать всплывающее окно
+                        .build();
+
+                try {
+                    // Отправляем ответ на callback-запрос
+                    answerCallbackQuery(answer);
+                } catch (Exception e) {
+                    System.err.println("Ошибка ответа на callback: " + e.getMessage());
+                }
+            } 
+            // Обрабатываем нажатие кнопки "Нет"
+            else if (data.equals("no")) {
+                // Редактируем сообщение с другим текстом
+                EditMessageText editMessage = EditMessageText.builder()
+                        .chatId(chatId)
+                        .messageId(messageId)
+                        .text("Ты выбрал 'Нет'. Ничего страшного!")
+                        .build();
+
+                try {
+                    editMessageText(editMessage);
+                } catch (Exception e) {
+                    System.err.println("Ошибка редактирования сообщения: " + e.getMessage());
+                }
+
+                // Отправляем подтверждение без всплывающего окна
+                AnswerCallbackQuery answer = AnswerCallbackQuery.builder()
+                        .callbackQueryId(callbackQuery.getId())
+                        .text("Выбор 'Нет' принят")
+                        .showAlert(false) // Без всплывающего окна
+                        .build();
+
+                try {
+                    answerCallbackQuery(answer);
+                } catch (Exception e) {
+                    System.err.println("Ошибка ответа на callback: " + e.getMessage());
+                }
+            }
+        }
+    }
+
+    // Точка входа для запуска бота
+    public static void main(String[] args) {
+        // Замените "YOUR_BOT_TOKEN" на токен вашего бота от BotFather
+        SimpleEditBot bot = new SimpleEditBot("YOUR_BOT_TOKEN");
+        bot.start(); // Запускаем long polling
+    }
+}
+```
